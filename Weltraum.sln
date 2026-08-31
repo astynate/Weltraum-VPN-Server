@@ -3,13 +3,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.7.34024.191
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.API", "Instend.API\Weltraum.API.csproj", "{906DEEF1-B5C6-4F11-827C-2A7679287E55}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.API", "Weltraum.API\Weltraum.API.csproj", "{906DEEF1-B5C6-4F11-827C-2A7679287E55}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.Core", "Instend.Core\Weltraum.Core.csproj", "{0AE09F04-19E6-43A3-8CD7-567D7B1D43D1}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.Core", "Weltraum.Core\Weltraum.Core.csproj", "{0AE09F04-19E6-43A3-8CD7-567D7B1D43D1}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.Repositories", "Instend.Repositories\Weltraum.Repositories.csproj", "{B0C8F98C-762A-439B-9770-8CEAEB01277C}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.Repositories", "Weltraum.Repositories\Weltraum.Repositories.csproj", "{B0C8F98C-762A-439B-9770-8CEAEB01277C}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.Services", "Instend.Services\Weltraum.Services.csproj", "{6539FA9F-623C-4D0B-97CB-74C060FD9D0F}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Weltraum.Services", "Weltraum.Services\Weltraum.Services.csproj", "{6539FA9F-623C-4D0B-97CB-74C060FD9D0F}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
