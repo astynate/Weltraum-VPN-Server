@@ -5,6 +5,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
+using System.Text.Json.Serialization;
 
 namespace Weltraum.Core.Models.Account
 {
@@ -15,18 +16,20 @@ namespace Weltraum.Core.Models.Account
         [Column("fullname")] public string FullName { get; private set; } = null!;
         [Column("email")] public string Email { get; private set; } = null!;
         [Column("avatar")] public string Avatar { get; set; } = string.Empty;
-        [Column("password")] public string Password { get; set; } = string.Empty;
+        [Column("password")][JsonIgnore] public string Password { get; set; } = string.Empty;
         [Column("is_confirmed")] public bool IsConfirmed { get; set; } = false;
         [Column("registration_date")] public DateTime RegistrationDate { get; private set; } = DateTime.Now;
 
         private Account() { }
 
-        public static Result<Account> Create(string fullname,  string email, string? password, string? avatarPath)
+        public static Result<Account> Create(string fullname, string email, string? password, string? avatarPath)
         {
             Func<string, bool> ValidateVarchar = (x)
                 => !(string.IsNullOrEmpty(x) || x.Length > 45 || string.IsNullOrWhiteSpace(x));
 
-            if (password.IsNullOrEmpty())
+            bool isPasswordNullOrEmpthy = password.IsNullOrEmpty();
+
+            if (isPasswordNullOrEmpthy)
                 password = GenerateSecurePassword(12);
 
             if (Regex.IsMatch(email, @"^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$") == false)
@@ -36,12 +39,13 @@ namespace Weltraum.Core.Models.Account
                 return Result.Failure<Account>("Invalid fullname");
 
             if (password.IsNullOrEmpty() == false && (ValidateVarchar(password) == false || password.Length < 8))
-                return Result.Failure<Account>("Invalid nickname");
+                return Result.Failure<Account>("Invalid password");
 
             var account = new Account();
 
             account.FullName = fullname;
             account.Email = email;
+            account.IsConfirmed = isPasswordNullOrEmpthy;
 
             return Result.Success(account);
         }

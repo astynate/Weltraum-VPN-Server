@@ -10,6 +10,8 @@ using Weltraum.Dependencies.Services;
 using Weltraum.Repositories.Contexts;
 using Weltraum.Core.Dependencies.Services.Internal.Helpers;
 using Weltraum.Core.Dependencies.Services.Internal.Handlers;
+using Microsoft.IdentityModel.Tokens;
+using Weltraum.Repositories.Repositories;
 
 namespace Weltraum.Server.Controllers.Account
 {
@@ -29,16 +31,20 @@ namespace Weltraum.Server.Controllers.Account
 
         private readonly ISerializationHelper _serializationHelper;
 
+        private readonly AuthenticationController _authentificationController;
+
         private readonly GlobalContext _context;
 
         public AccountsController
         (
             IConfirmationsRepository confirmationsRepository,
             IAccountsRepository accountsRepository,
+            ISessionsRepository sessionsRepository,
             IEmailService emailService,
             IEncryptionService encryptionService,
             IRequestHandler requestHandler,
             ISerializationHelper serializationHelper,
+            ITokenService tokenService,
             GlobalContext context
         )
         {
@@ -49,6 +55,17 @@ namespace Weltraum.Server.Controllers.Account
             _emailService = emailService;
             _requestHandler = requestHandler;
             _context = context;
+
+            _authentificationController = new AuthenticationController
+            (
+                tokenService,
+                accountsRepository,
+                confirmationsRepository,
+                emailService,
+                encryptionService,
+                sessionsRepository,
+                serializationHelper
+            );
         }
 
         [HttpGet]
@@ -70,6 +87,25 @@ namespace Weltraum.Server.Controllers.Account
             return Ok(_serializationHelper.SerializeWithCamelCase(account));
         }
 
+        [HttpGet]
+        [Route("/api/accounts/email")]
+        public async Task<IActionResult> GetAccountByEmail(string email)
+        {
+            var account = await _accountsRepository.GetByEmailAsync(email);
+
+            if (account == null)
+                return BadRequest("User not found");
+
+            return Ok(_serializationHelper.SerializeWithCamelCase(account));
+        }
+
+        /// <summary>
+        /// TO DO
+        /// PASSWORD EMTHY TOKEN SECURITY
+        /// !!! JSON IGNORE !!!
+        /// </summary>
+        /// <param name="user"></param>
+        /// <returns></returns>
         [HttpPost]
         public async Task<IActionResult> CreateAccount([FromForm] UserTransferModel user)
         {
@@ -89,6 +125,26 @@ namespace Weltraum.Server.Controllers.Account
                         return BadRequest(account.Error);
 
                     await _accountsRepository.AddAsync(account.Value);
+
+                    if (user.password.IsNullOrEmpty())
+                    {
+                        await transaction.CommitAsync();
+
+                        var result = await _authentificationController
+                            .LoginWithAccountAsync(account.Value, "Device");
+
+                        var resultObject = new 
+                        { 
+                            account = account.Value, 
+                            result.Value.accessToken, 
+                            result.Value.refreshToken 
+                        };
+
+                        if (result.IsSuccess)
+                            return Ok(_serializationHelper.SerializeWithCamelCase(resultObject));
+
+                        return Unauthorized(result.Error);
+                    }
 
                     var confirmation = Core.Models.Email.AccountConfirmation.Create
                     (

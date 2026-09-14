@@ -4,9 +4,9 @@ namespace Weltraum.Core.TransferModels.Account
 {
     public record UserTransferModel
     (
-         [Required][MaxLength(45)] string fullname,
+         [Required][MaxLength(100)] string fullname,
          [Required][MaxLength(45)] string email,
-         [MaxLength(45)] string? avatarPath,
-         [Required][MaxLength(45)] string password
+         [MaxLength(200)] string? avatarPath,
+         [MaxLength(45)] string? password
     );
 }

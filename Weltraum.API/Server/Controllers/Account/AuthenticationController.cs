@@ -6,8 +6,10 @@ using Weltraum.Core.Models.Email;
 using Weltraum.Dependencies.Services;
 using Weltraum.Repositories.Repositories;
 using Microsoft.AspNetCore.Mvc;
+using CSharpFunctionalExtensions;
+using Weltraum.Core.Dependencies.Services.Internal.Helpers;
 
-namespace Weltraum._0._0.Server.Controllers.Account
+namespace Weltraum.Server.Controllers.Account
 {
     [ApiController]
     [Route("api/[controller]")]
@@ -23,6 +25,8 @@ namespace Weltraum._0._0.Server.Controllers.Account
 
         private readonly IEncryptionService _encryptionService;
 
+        private readonly ISerializationHelper _serializationHelper;
+
         private readonly IEmailService _emailService;
 
         public AuthenticationController
@@ -32,7 +36,8 @@ namespace Weltraum._0._0.Server.Controllers.Account
             IConfirmationsRepository emailRepository,
             IEmailService emailService,
             IEncryptionService encryptionService,
-            ISessionsRepository sessionsRepository
+            ISessionsRepository sessionsRepository,
+            ISerializationHelper serializationHelper
         )
         {
             _tokenService = tokenService;
@@ -41,6 +46,7 @@ namespace Weltraum._0._0.Server.Controllers.Account
             _sessionsRepository = sessionsRepository;
             _encryptionService = encryptionService;
             _emailService = emailService;
+            _serializationHelper = serializationHelper;
         }
 
         [HttpGet]
@@ -98,6 +104,23 @@ namespace Weltraum._0._0.Server.Controllers.Account
             if (account.Password != _encryptionService.HashUsingSHA256(password))
                 return StatusCode(StatusCodes.Status401Unauthorized);
 
+            var result = await LoginWithAccountAsync(account, "");
+
+            if (result.IsFailure)
+                return BadRequest(result.Error);
+
+            //Response.Cookies.Append("system_refresh_token", refreshToken, new CookieOptions
+            //{
+            //    HttpOnly = true,
+            //    Secure = true,
+            //    MaxAge = TimeSpan.FromDays(Configuration.refreshTokenLifeTimeInDays)
+            //});
+
+            return Ok(result.Value);
+        }
+
+        public async Task<Result<(string? accessToken, string? refreshToken)>> LoginWithAccountAsync(Core.Models.Account.Account account, string device)
+        {
             string accessToken = _tokenService
                 .GenerateAccessToken(account.Id.ToString(), 30, Configuration.TestEncryptionKey);
 
@@ -106,26 +129,18 @@ namespace Weltraum._0._0.Server.Controllers.Account
 
             var sessionCreationResult = AccountSession.Create
             (
-                "",
-                "",
+                device,
                 refreshToken,
                 account.Id
             );
 
             if (sessionCreationResult.IsFailure)
-                return BadRequest(sessionCreationResult.Error);
+                return Result.Failure<(string? accessToken, string? refreshToken)>("");
 
             await _sessionsRepository.AddSessionAsync(sessionCreationResult.Value);
             await _emailService.SendLoginNotificationEmail(account.Email, sessionCreationResult.Value);
 
-            Response.Cookies.Append("system_refresh_token", refreshToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                MaxAge = TimeSpan.FromDays(Configuration.refreshTokenLifeTimeInDays)
-            });
-
-            return Ok(accessToken);
+            return (accessToken, refreshToken);
         }
     }
 }

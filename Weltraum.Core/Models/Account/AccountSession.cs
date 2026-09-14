@@ -3,12 +3,11 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Weltraum.Core.Models.Account
 {
-    [Table("accounts_sessions")]
+    [Table("sessions")]
     public class AccountSession
     {
         [Column("id")] public Guid Id { get; private set; } = Guid.NewGuid();
         [Column("device")] public string Device { get; private set; } = null!;
-        [Column("browser")] public string Browser { get; private set; } = null!;
         [Column("creation_time")] public DateTime CreationTime { get; private set; }
         [Column("end_time")] public DateTime EndTime { get; private set; }
         [Column("token")] public string RefreshToken { get; private set; } = null!;
@@ -16,7 +15,7 @@ namespace Weltraum.Core.Models.Account
 
         private AccountSession() { }
 
-        public static Result<AccountSession> Create(string device, string browser, string refreshToken, Guid userId)
+        public static Result<AccountSession> Create(string device, string refreshToken, Guid userId)
         {
             if (string.IsNullOrEmpty(refreshToken) || string.IsNullOrWhiteSpace(refreshToken) || refreshToken.Length < 30)
                 return Result.Failure<AccountSession>("Invalid refresh token value");
@@ -27,7 +26,6 @@ namespace Weltraum.Core.Models.Account
             var sessionModel = new AccountSession()
             {
                 Device = string.IsNullOrEmpty(device) ? "Indefined" : device,
-                Browser = string.IsNullOrEmpty(browser) ? "Indefined" : browser,
                 CreationTime = DateTime.Now,
                 EndTime = DateTime.Now.AddDays(Configuration.refreshTokenLifeTimeInDays),
                 RefreshToken = refreshToken,
