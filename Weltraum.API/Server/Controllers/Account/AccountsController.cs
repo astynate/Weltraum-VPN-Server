@@ -12,6 +12,9 @@ using Weltraum.Core.Dependencies.Services.Internal.Helpers;
 using Weltraum.Core.Dependencies.Services.Internal.Handlers;
 using Microsoft.IdentityModel.Tokens;
 using Weltraum.Repositories.Repositories;
+using Weltraum.Services.External;
+using CSharpFunctionalExtensions;
+using CSharpFunctionalExtensions.ValueTasks;
 
 namespace Weltraum.Server.Controllers.Account
 {
@@ -31,6 +34,8 @@ namespace Weltraum.Server.Controllers.Account
 
         private readonly ISerializationHelper _serializationHelper;
 
+        private readonly GoogleAuthentificationService _googleAuthentificationSerice;
+
         private readonly AuthenticationController _authentificationController;
 
         private readonly GlobalContext _context;
@@ -45,6 +50,7 @@ namespace Weltraum.Server.Controllers.Account
             IRequestHandler requestHandler,
             ISerializationHelper serializationHelper,
             ITokenService tokenService,
+            GoogleAuthentificationService googleAuthentificationSerice,
             GlobalContext context
         )
         {
@@ -55,6 +61,7 @@ namespace Weltraum.Server.Controllers.Account
             _emailService = emailService;
             _requestHandler = requestHandler;
             _context = context;
+            _googleAuthentificationSerice = googleAuthentificationSerice;
 
             _authentificationController = new AuthenticationController
             (
@@ -168,6 +175,82 @@ namespace Weltraum.Server.Controllers.Account
 
                     return Ok(confirmation.Value.Link);
                 }
+            });
+        }
+
+        [HttpPost("external")]
+        public async Task<IActionResult> AuthorizeExternal([FromBody] ExternalAuthorizationModel model)
+        {
+            return await _context.Database.CreateExecutionStrategy().ExecuteAsync(async Task<IActionResult> () =>
+            {
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
+                var externalResult = await _googleAuthentificationSerice.GetUserDataByID(model.Token);
+
+                if (externalResult.IsFailure)
+                    return Unauthorized(externalResult.Error);
+
+                var externalUser = externalResult.Value;
+
+                if (externalUser.Email.IsNullOrEmpty() || externalUser.FullName.IsNullOrEmpty())
+                    return BadRequest("Invalid token");
+
+                var account = await _accountsRepository.GetByEmailAsync(externalUser.Email ?? "");
+                    
+                Result<Core.Models.Account.Account> newAccount = Result.Failure<Core.Models.Account.Account>("Account is null");
+
+                if (account == null)
+                {
+                    newAccount = Core.Models.Account.Account.Create
+                    (
+                        externalUser.FullName ?? "",
+                        externalUser.Email ?? "",
+                        _encryptionService.GenerateSecretCode(12),
+                        externalUser.AvatarUrl
+                    );
+
+                    if (newAccount.IsFailure)
+                        return BadRequest(newAccount.Error);
+
+                    await _accountsRepository.AddAsync(newAccount.Value);
+
+                    var confirmation = Core.Models.Email.AccountConfirmation.Create
+                    (
+                        newAccount.Value.Email,
+                        _encryptionService.GenerateSecretCode(6),
+                        newAccount.Value.Id
+                    );
+
+                    if (confirmation.IsFailure)
+                        return BadRequest(confirmation.Error);
+
+                    await _confirmationRepository.AddAsync(confirmation.Value);
+
+                    var email = newAccount.Value.Email;
+                    var code = confirmation.Value.Code;
+                    var link = "account/email/confirmations/" + confirmation.Value.Link;
+
+                    await _emailService.SendEmailConfirmation(email, code, Configuration.URL + link);
+
+                    await transaction.CommitAsync();
+                }
+
+                var finalAccount = account ?? newAccount.Value;
+
+                var result = await _authentificationController
+                    .LoginWithAccountAsync(finalAccount, "Device");
+
+                var resultObject = new
+                {
+                    account = finalAccount,
+                    result.Value.accessToken,
+                    result.Value.refreshToken
+                };
+
+                if (result.IsSuccess)
+                    return Ok(_serializationHelper.SerializeWithCamelCase(resultObject));
+
+                return BadRequest();
             });
         }
 

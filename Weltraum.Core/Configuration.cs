@@ -11,6 +11,8 @@ namespace Weltraum.Core
 
         public static readonly string TestEncryptionKey = "bbosbfsn-fsd6fds-f8sd6fs-d6f87s6f-8sd6f8s6f-8s6f";
 
+        public static readonly string GoogleClientId = "704264411166-0duu4t16pobdj0254d269toc8d6c8atp.apps.googleusercontent.com";
+
         public static readonly string CorporateEmail = "weltraum.system@gmail.com";
 
         public static readonly string CorporatePassword = "empl skbb jmmd afmg";
